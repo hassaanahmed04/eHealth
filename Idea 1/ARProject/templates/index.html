@@ -1,0 +1,91 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AR Model Viewer</title>
+
+    <!-- model-viewer from CDN -->
+    <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+
+    <style>
+      html,body { height:100%; margin:0; }
+      model-viewer { width:100%; height:100vh; background: #f0f0f0; }
+      .controls {
+        position: fixed; left:10px; bottom:10px; z-index:10;
+        background: rgba(255,255,255,0.9); padding:8px; border-radius:8px;
+      }
+      .controls button { margin:4px; }
+    </style>
+  </head>
+  <body>
+    <!-- model-viewer element -->
+   <model-viewer id="mv"
+  src="/merged_with_nii.glb"
+  alt="3D model"
+  ar
+  ar-modes="scene-viewer quick-look webxr"
+  camera-controls
+  auto-rotate
+  exposure="1"
+  shadow-intensity="1"
+  shadow-softness="0.5">
+</model-viewer>
+
+    <div class="controls">
+      <button id="place">Open AR</button>
+      <button id="toggle-rotate">Toggle Auto Rotate</button>
+      <button id="scale-down">Scale -</button>
+      <button id="scale-up">Scale +</button>
+    </div>
+
+    <script>
+      const mv = document.getElementById('mv');
+
+      // Open platform AR (this triggers Scene Viewer / Quick Look / WebXR)
+      document.getElementById('place').addEventListener('click', () => {
+        // model-viewer exposes .enterAR() for programmatic AR start
+        if (mv.canActivateAR) {
+          mv.enterAR();
+        } else {
+          alert('AR not supported on this device/browser');
+        }
+      });
+
+      // Toggle auto rotate
+      document.getElementById('toggle-rotate').addEventListener('click', () => {
+        mv.autoRotate = !mv.autoRotate;
+      });
+
+      // Simple scale controls
+      let scale = 1.0;
+      function setScale(s) {
+        scale = Math.max(0.05, Math.min(10, s));
+        // some models rely on scale via CSS transform; model-viewer supports a scale attribute on the scene via scene-graph, but easiest is to set scale via gltf scale if your model-viewer supports it.
+        mv.style.transform = `scale(${scale})`;
+        // Note: for AR placement scaling is handled via Quick Look / Scene Viewer; you can control the initial size via the model asset itself or by providing ios-src with different settings.
+      }
+      document.getElementById('scale-down').addEventListener('click', () => setScale(scale * 0.9));
+      document.getElementById('scale-up').addEventListener('click', () => setScale(scale * 1.1));
+
+      // Example of adding tap interactivity on the model
+      mv.addEventListener('click', (ev) => {
+        console.log('model clicked', ev);
+        // You can toggle animations, change materials, play audio, etc.
+        // Example: briefly pulse autoRotate
+        mv.autoRotate = true;
+        setTimeout(()=> mv.autoRotate = false, 1500);
+      });
+
+      // Listen for load event
+      mv.addEventListener('load', () => {
+        console.log('model loaded');
+      });
+
+      // Optional: detect AR activation success/failure
+      mv.addEventListener('ar-status', (ev) => {
+        console.log('ar-status', ev);
+      });
+    </script>
+  </body>
+</html>

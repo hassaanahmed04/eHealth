@@ -1,0 +1,124 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AR Model Viewer with Hand Gestures</title>
+
+    <!-- model-viewer from CDN -->
+    <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+
+    <!-- MediaPipe Hands -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <style>
+      html, body { height:100%; margin:0; }
+      model-viewer { width:100%; height:100vh; background: #f0f0f0; }
+      #webcam { display:none; } /* hide webcam video */
+      .info {
+        position: fixed; top:10px; left:10px;
+        background: rgba(255,255,255,0.9); padding:6px 10px; border-radius:6px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 3D Model -->
+    <model-viewer id="mv"
+      src="/merged_with_nii.glb"
+      alt="3D model"
+      ar
+      ar-modes="scene-viewer quick-look webxr"
+      camera-controls
+      auto-rotate
+      exposure="1"
+      shadow-intensity="1"
+      shadow-softness="0.5">
+    </model-viewer>
+
+    <!-- Hidden webcam for hand detection -->
+    <video id="webcam" autoplay></video>
+
+    <div class="info" id="gesture-info">Use hand gestures to control the model</div>
+
+    <script>
+      const mv = document.getElementById('mv');
+      const webcamElement = document.getElementById('webcam');
+      const gestureInfo = document.getElementById('gesture-info');
+
+      // Current scale
+      let scale = 1.0;
+      function setScale(s) {
+        scale = Math.max(0.05, Math.min(10, s));
+        mv.style.transform = `scale(${scale})`;
+      }
+
+      // Rotate model
+      let rotationY = 0;
+
+      // MediaPipe Hands setup
+      const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.7,
+        minTrackingConfidence: 0.7
+      });
+
+      hands.onResults(onResults);
+
+      // Start webcam
+      const camera = new Camera(webcamElement, {
+        onFrame: async () => await hands.send({image: webcamElement}),
+        width: 640,
+        height: 480
+      });
+      camera.start();
+
+      // Gesture detection
+      function onResults(results) {
+        if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) return;
+        const landmarks = results.multiHandLandmarks[0];
+
+        // Detect pinch (thumb tip & index tip distance)
+        const thumbTip = landmarks[4];
+        const indexTip = landmarks[8];
+        const dx = thumbTip.x - indexTip.x;
+        const dy = thumbTip.y - indexTip.y;
+        const distance = Math.sqrt(dx*dx + dy*dy);
+
+        if(distance < 0.05) { // pinch detected
+          setScale(scale * 1.02);
+          gestureInfo.innerText = 'Pinch detected: Scaling up';
+        } else if(distance > 0.15) {
+          setScale(scale * 0.98);
+          gestureInfo.innerText = 'Open pinch: Scaling down';
+        }
+
+        // Rotate model with wrist horizontal movement
+        const wrist = landmarks[0];
+        rotationY = (wrist.x - 0.5) * 10; // adjust sensitivity
+        mv.rotation = {x: 0, y: rotationY, z: 0};
+
+        // Toggle auto-rotate if hand fully open (all fingers above threshold)
+        const fingerTips = [8, 12, 16, 20]; // index, middle, ring, pinky
+        const allFingersUp = fingerTips.every(i => landmarks[i].y < landmarks[0].y - 0.05);
+        if(allFingersUp) {
+          mv.autoRotate = !mv.autoRotate;
+          gestureInfo.innerText = 'Open hand: Toggle Auto-Rotate';
+        }
+      }
+
+      // AR placement button
+      mv.addEventListener('click', () => {
+        if(mv.canActivateAR) mv.enterAR();
+      });
+
+      // Load event
+      mv.addEventListener('load', () => console.log('Model loaded'));
+      mv.addEventListener('ar-status', (ev) => console.log('AR status', ev));
+
+    </script>
+  </body>
+</html>

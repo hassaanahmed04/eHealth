@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Brain 3D Model Viewer</title>
+  <style>
+    body { margin: 0; background: #101010; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+    .controls { margin-top: 20px; background: rgba(0,0,0,0.6); padding: 10px; border-radius: 10px; }
+    input[type=range] { width: 120px; }
+    model-viewer { width: 600px; height: 600px; }
+  </style>
+  <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+</head>
+<body>
+
+<model-viewer id="brainViewer"
+              src="/static/models/csf.obj"
+              alt="3D Brain Model"
+              auto-rotate
+              camera-controls
+              background-color="#101010"
+              exposure="1"
+              shadow-intensity="1">
+</model-viewer>
+
+<div class="controls">
+  <h3>🧠 Opacity Controls</h3>
+  <label>CSF: <input id="csf" type="range" min="0" max="1" step="0.05" value="0.5"></label><br>
+  <label>Gray Matter: <input id="gm" type="range" min="0" max="1" step="0.05" value="0.5"></label><br>
+  <label>White Matter: <input id="wm" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+</div>
+
+<script>
+  const viewer = document.querySelector('#brainViewer');
+
+  function setMaterialOpacity(materialName, value) {
+    const model = viewer.model;
+    if (!model) return;
+    const mesh = model.getObjectByName(materialName);
+    if (mesh && mesh.material) {
+      mesh.material.opacity = value;
+      mesh.material.transparent = value < 1;
+    }
+  }
+
+  document.getElementById('csf').oninput = e => setMaterialOpacity('CSF', parseFloat(e.target.value));
+  document.getElementById('gm').oninput = e => setMaterialOpacity('GrayMatter', parseFloat(e.target.value));
+  document.getElementById('wm').oninput = e => setMaterialOpacity('WhiteMatter', parseFloat(e.target.value));
+</script>
+
+</body>
+</html>
